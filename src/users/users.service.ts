@@ -68,21 +68,27 @@ export class UsersService {
   }
 
   async deductCredits(userId: string, amount: number): Promise<number> {
+    // Ensure amount is a positive integer (representing cents)
+    const centsAmount = Math.ceil(Math.abs(amount));
+
     const { data } = await this.supabase.rpc('deduct_user_credits', {
       user_id: userId,
-      amount: amount,
+      amount: centsAmount,
     });
 
-    return data; // Returns remaining credits
+    return data; // Returns remaining credits in cents
   }
 
   async addCredits(userId: string, amount: number): Promise<number> {
+    // Ensure amount is a positive integer (representing cents)
+    const centsAmount = Math.ceil(Math.abs(amount));
+
     const { data } = await this.supabase.rpc('add_user_credits', {
       user_id: userId,
-      amount: amount,
+      amount: centsAmount,
     });
 
-    return data; // Returns new credit balance
+    return data; // Returns new credit balance in cents
   }
 
   async getUserCredits(userId: string): Promise<number> {

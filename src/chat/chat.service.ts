@@ -87,6 +87,8 @@ export interface UsageStats {
   completion_tokens: number;
   total_tokens: number;
   cost?: number;
+  generationId?: string;
+  model?: string;
 }
 
 export interface ChatCompletionResponse {
@@ -268,9 +270,9 @@ export class ChatService {
       }
 
       if (request.stream) {
-        return this.handleStreamingResponse(user.id, response);
+        return this.handleStreamingResponse(user.id, response, request.model);
       } else {
-        return this.handleNonStreamingResponse(user.id, response);
+        return this.handleNonStreamingResponse(user.id, response, request.model);
       }
     } catch (error) {
       console.error('Kira Cloud API error:', error);
@@ -283,6 +285,7 @@ export class ChatService {
   private async handleStreamingResponse(
     userId: string,
     response: Response,
+    model: string,
   ): Promise<ReadableStream> {
     // This method is async but doesn't use await - consider if this is intentional
     const reader = response.body?.getReader();
@@ -314,7 +317,7 @@ export class ChatService {
                 if (data === '[DONE]') {
                   // Process final usage stats
                   if (usageStats) {
-                    await self.processUsageAndDeductCredits(userId, usageStats);
+                    await self.processUsageAndDeductCredits(userId, usageStats, usageStats.generationId, model);
                   }
                   controller.enqueue(`data: ${data}\n\n`);
                   break;
@@ -328,7 +331,12 @@ export class ChatService {
                       completion_tokens: parsed.usage.completion_tokens || 0,
                       total_tokens: parsed.usage.total_tokens || 0,
                       cost: parsed.usage.cost,
+                      model: parsed.model,
                     };
+                  }
+                  // Store generation ID for cost calculation
+                  if (parsed.id && usageStats && !usageStats.generationId) {
+                    usageStats.generationId = parsed.id;
                   }
                   controller.enqueue(`data: ${data}\n\n`);
                 } catch {
@@ -350,31 +358,100 @@ export class ChatService {
   private async handleNonStreamingResponse(
     userId: string,
     response: Response,
+    model: string,
   ): Promise<ChatCompletionResponse> {
     const data: ChatCompletionResponse = await response.json();
 
     if (data.usage) {
-      await this.processUsageAndDeductCredits(userId, data.usage);
+      await this.processUsageAndDeductCredits(userId, data.usage, data.id, model);
     }
 
     return data;
   }
 
-  private async processUsageAndDeductCredits(
-    userId: string,
-    usage: UsageStats,
-  ): Promise<void> {
-    // Calculate credits to deduct based only on tokens used
-    const tokenCredits = Math.ceil(usage.total_tokens / parseInt(process.env.TOKENS_PER_CREDIT || '1000', 10));
+ private async processUsageAndDeductCredits(
+   userId: string,
+   usage: UsageStats,
+   generationId?: string,
+   model?: string,
+ ): Promise<void> {
+   console.log('processUsageAndDeductCredits called with generationId:', generationId, 'model:', model, 'usage:', usage);
 
-    console.log(`Deducting ${tokenCredits} token credits for ${usage.total_tokens} tokens used.`);
+   try {
+     let costInCents = 0;
+     let totalCost = 0;
 
-    try {
-      await this.usersService.deductCredits(userId, tokenCredits);
-    } catch (error) {
-      console.error('Failed to deduct credits:', error);
-      // In a production system, you might want to handle this differently
-      // For now, we'll log the error but not fail the request
-    }
-  }
+     if (model && usage.prompt_tokens !== undefined && usage.completion_tokens !== undefined) {
+       // Fetch model pricing from OpenRouter API
+       const env = this.configService.get<EnvConfig>('app')!;
+       const modelsUrl = 'https://openrouter.ai/api/v1/models';
+
+       console.log('Fetching model pricing for:', model);
+       const modelsResponse = await fetch(modelsUrl, {
+         headers: {
+           Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+         },
+       });
+
+       if (modelsResponse.ok) {
+         const modelsData = await modelsResponse.json();
+         console.log('Models API response received, looking for model:', model);
+
+         const modelData = modelsData.data?.find((m: any) => m.id === model);
+         console.log('Model data found:', !!modelData, 'pricing available:', !!modelData?.pricing);
+
+         if (modelData?.pricing) {
+           const pricing = modelData.pricing;
+           const promptCost = (usage.prompt_tokens * parseFloat(pricing.prompt || '0'));
+           const completionCost = (usage.completion_tokens * parseFloat(pricing.completion || '0'));
+           const requestCost = parseFloat(pricing.request || '0');
+           totalCost = promptCost + completionCost + requestCost;
+
+           console.log(`Model pricing - prompt: $${pricing.prompt}/token, completion: $${pricing.completion}/token, request: $${pricing.request}`);
+           console.log(`Calculated costs - prompt: $${promptCost.toFixed(6)}, completion: $${completionCost.toFixed(6)}, request: $${requestCost.toFixed(6)}, total: $${totalCost.toFixed(6)}`);
+
+           // Convert dollars to cents (multiply by 100)
+           costInCents = Math.ceil(totalCost * 100);
+           console.log(`Cost in cents: ${costInCents} (rounded up from ${totalCost * 100})`);
+         } else {
+           console.log(`Model ${model} not found in pricing data or no pricing available`);
+         }
+       } else {
+         console.error('Failed to fetch models pricing:', modelsResponse.status, modelsResponse.statusText);
+       }
+     }
+
+     // If we couldn't get pricing from API, use fallback calculation
+     if (costInCents === 0) {
+       if (usage.total_tokens) {
+         // Rough estimate: assume $0.0001 per token (adjust based on typical model costs)
+         totalCost = usage.total_tokens * 0.0001;
+         costInCents = Math.ceil(totalCost * 100);
+
+         console.log(`Using fallback calculation - estimated ${costInCents} cents ($${totalCost.toFixed(6)}) for ${usage.total_tokens} total tokens`);
+       } else {
+         console.error('No pricing available and no token count for fallback calculation');
+         throw new Error('Unable to calculate cost - no pricing data and no token usage available');
+       }
+     }
+
+     // Ensure we have a positive cost before deducting
+     if (costInCents <= 0) {
+       console.error('Calculated cost is zero or negative:', costInCents);
+       throw new Error('Calculated cost must be positive');
+     }
+
+     console.log(`About to deduct ${costInCents} credits from user ${userId}`);
+     await this.usersService.deductCredits(userId, costInCents);
+     console.log(`Successfully deducted ${costInCents} cents ($${totalCost.toFixed(6)}) for ${model || 'unknown model'} completion`);
+     console.log(`Total cost processed: $${totalCost.toFixed(6)} (${costInCents} cents)`);
+
+   } catch (error) {
+     console.error('Failed to calculate and deduct credits:', error);
+     if (error instanceof Error) {
+       console.error('Error details:', error.message, error.stack);
+     }
+     throw error;
+   }
+ }
 }

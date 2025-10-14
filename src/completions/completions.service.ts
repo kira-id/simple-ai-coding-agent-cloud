@@ -69,16 +69,32 @@ export class CompletionsService {
 
       const data = await response.json();
 
-      // Calculate credits to deduct based on usage (only tokens, no platform deduction)
-      if (data.usage) {
-        const tokenCredits = Math.ceil((data.usage.total_tokens || 0) / parseInt(process.env.TOKENS_PER_CREDIT || '1000', 10));
+      // Calculate credits to deduct based on actual OpenRouter cost
+      if (data.id) {
+        try {
+          const generationResponse = await fetch(
+            `https://openrouter.ai/api/v1/generation/${data.id}`,
+            {
+              headers: {
+                Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+                'Content-Type': 'application/json',
+              },
+            },
+          );
 
-        if (tokenCredits > 0) {
-          try {
-            await this.usersService.deductCredits(user.id, tokenCredits);
-          } catch {
-            console.error('Failed to deduct credits');
+          if (generationResponse.ok) {
+            const generationData = await generationResponse.json();
+            if (generationData.total_cost) {
+              // Convert dollars to cents (multiply by 100)
+              const costInCents = Math.ceil(generationData.total_cost * 100);
+              await this.usersService.deductCredits(user.id, costInCents);
+              console.log(`Deducted ${costInCents} cents (${generationData.total_cost}$) for completion ${data.id}`);
+            }
+          } else {
+            console.error('Failed to fetch generation cost:', generationResponse.statusText);
           }
+        } catch (error) {
+          console.error('Failed to deduct credits based on cost:', error);
         }
       }
 
