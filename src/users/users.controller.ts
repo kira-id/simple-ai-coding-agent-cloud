@@ -2,7 +2,7 @@ import { Controller, Get, UseGuards } from '@nestjs/common';
 import { UsersService } from './users.service';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from './user.decorator';
-import type { SupabaseUser } from '../auth/jwt.strategy';
+import type { SupabaseUser } from '../auth/types';
 import type { UserProfile } from './users.service';
 
 @Controller('users')

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseClient, createClient } from '@supabase/supabase-js';
-import { EnvConfig } from '../src/config/env.validation';
+import { EnvConfig } from '../config/env.validation';
 
 export interface CreditPackage {
   id: string;
@@ -44,7 +44,7 @@ export class CreditsService {
 
   constructor(private configService: ConfigService) {
     const env = this.configService.get<EnvConfig>('app')!;
-    this.supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+    this.supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
   }
 
   getAvailablePackages(): CreditPackage[] {

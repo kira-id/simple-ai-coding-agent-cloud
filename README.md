@@ -1,24 +1,27 @@
-# Kira Cloud Codex API
+# Kira Cloud API
 
-A NestJS-based API server for codex-like AI conversations with Supabase authentication, single OpenRouter key proxy, and credits management.
+A NestJS-based API server providing OpenAI-compatible Chat Completions API with Supabase authentication, OpenRouter backend, and credits management.
 
 ## Features
 
+- **OpenAI-Compatible Chat Completions API** - Full compatibility with OpenAI Chat Completions API including function calling
 - **JWT Authentication** with Supabase integration using existing `profiles` table
-- **Single OpenRouter Key Proxy** - Simple server-side API proxying
+- **OpenRouter Backend Proxy** - Server-side proxy to OpenRouter API with comprehensive parameter support
 - **Credits System** with per-token deductions and external hourly platform usage tracking
-- **Thread-based Conversations** support via `thread_id` parameter
+- **Thread-based Conversations** support via `thread_id` parameter (Codex endpoint)
 - **Credits Purchase** functionality with predefined packages
 - **Rate Limiting** using NestJS Throttler
 - **Usage Tracking** and analytics per user
 
-## Architecture Decision: Single Key Proxy
+## Architecture Decision: OpenRouter Backend Proxy
 
-**Why Single Key Proxy?**
-- **Simplicity**: One API key to manage, no provisioning complexity
-- **Cost Control**: Direct usage tracking and credit deductions
-- **Server Control**: Full control over API calls and responses
-- **Easy Integration**: Simple proxy pattern familiar to developers
+**Why OpenRouter Backend?**
+- **Comprehensive Model Support**: Access to 100+ models from various providers (OpenAI, Anthropic, Google, etc.)
+- **Cost Optimization**: Route to the best model for each use case automatically
+- **Unified API**: Single API interface regardless of underlying model provider
+- **Full Parameter Support**: Complete OpenAI Chat Completions API compatibility including function calling
+- **Server Control**: Full control over API calls, responses, and usage tracking
+- **Credit Management**: Direct usage tracking and credit deductions
 
 ## Setup
 
@@ -73,13 +76,77 @@ pnpm run start:prod
 ## API Endpoints
 
 ### Authentication
-All endpoints require JWT authentication via `Authorization: Bearer <token>` header.
+All endpoints require JWT authentication via `Authorization: Bearer <token>` header. The user is identified through the decoded JWT token from Supabase authentication.
 
-### Codex Completions
+### Chat Completions (OpenAI-Compatible)
 ```
-POST /codex/completions
+POST /chat/completions
 ```
-Create AI completions via OpenRouter proxy. Credits are deducted automatically for tokens used.
+Create chat completions with full OpenAI API compatibility, including function calling, streaming, and all advanced parameters.
+
+**Request Body:**
+```json
+{
+  "model": "openai/gpt-4o",
+  "messages": [
+    {"role": "user", "content": "Hello!"}
+  ],
+  "stream": false,
+  "temperature": 0.7,
+  "max_tokens": 1000,
+  "tools": [
+    {
+      "type": "function",
+      "function": {
+        "name": "get_weather",
+        "description": "Get current weather",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "location": {"type": "string"}
+          },
+          "required": ["location"]
+        }
+      }
+    }
+  ],
+  "tool_choice": "auto"
+}
+```
+
+**Response:**
+```json
+{
+  "id": "chatcmpl-123",
+  "object": "chat.completion",
+  "created": 1677652288,
+  "model": "openai/gpt-4o",
+  "choices": [
+    {
+      "index": 0,
+      "message": {
+        "role": "assistant",
+        "content": "Hello! How can I help you?",
+        "tool_calls": [...]
+      },
+      "finish_reason": "stop"
+    }
+  ],
+  "usage": {
+    "prompt_tokens": 10,
+    "completion_tokens": 20,
+    "total_tokens": 30,
+    "prompt_tokens_details": {...},
+    "completion_tokens_details": {...}
+  }
+}
+```
+
+### Legacy Completions (Legacy)
+```
+POST /completions
+```
+Legacy completions endpoint. Credits are deducted automatically for tokens used.
 
 **Request Body:**
 ```json
@@ -96,7 +163,7 @@ Create AI completions via OpenRouter proxy. Credits are deducted automatically f
 
 ### Report Hourly Usage
 ```
-POST /codex/usage
+POST /usage
 ```
 External systems can report platform usage time for credit deduction.
 
@@ -109,7 +176,7 @@ External systems can report platform usage time for credit deduction.
 
 ### Available Models
 ```
-GET /codex/models
+GET /models
 ```
 Get list of available AI models from OpenRouter.
 
@@ -131,7 +198,7 @@ GET /credits/stats/:days      # Get usage statistics
 
 - **Initial Credits**: 100 credits per new user
 - **Token Deduction**: 1 credit per 1000 tokens (automatic)
-- **Platform Usage**: 1 credit per hour (reported externally via `/codex/usage`)
+- **Platform Usage**: 1 credit per hour (reported externally via `/usage`)
 - **Purchase Packages**:
   - Basic: 1000 credits for $5
   - Standard: 5000 credits for $20
@@ -147,9 +214,30 @@ GET /credits/stats/:days      # Get usage statistics
 ```
 ├── auth/           # JWT authentication with Supabase
 ├── users/          # User profile and credits management
-├── codex/         # OpenRouter proxy for completions + external usage reporting
+├── chat/           # OpenAI-compatible Chat Completions API with full parameter support
+├── legacy/         # Legacy completions + external usage reporting
 ├── credits/        # Credits purchase and analytics
 └── config/         # Environment configuration
+```
+
+## User Identification
+
+The API identifies users through **JWT authentication**:
+
+1. **JWT Token**: Clients send `Authorization: Bearer <jwt_token>` header
+2. **Token Validation**: JWT is validated against Supabase authentication
+3. **User Context**: Decoded token provides `user.id` for:
+   - Credit validation and deduction
+   - Usage tracking per user
+   - Per-user analytics in OpenRouter requests
+4. **Database**: User data stored in existing `profiles` table with credits
+
+**Example Request:**
+```bash
+curl -X POST http://localhost:3000/chat/completions \
+  -H "Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9..." \
+  -H "Content-Type: application/json" \
+  -d '{"model": "openai/gpt-4o", "messages": [{"role": "user", "content": "Hello!"}]}'
 ```
 
 ## Security
@@ -165,17 +253,3 @@ The system integrates seamlessly with your existing Supabase tables:
 - `profiles`: Extended with `credits` column
 - `user_threads`: Thread IDs used for conversation context
 - `user_graph_state`: Graph state can include usage tracking
-
-## Deployment
-
-The application can be deployed to any Node.js hosting platform:
-
-- Vercel
-- Railway
-- Render
-- AWS/GCP/Azure
-- Docker container
-
-## License
-
-MIT License

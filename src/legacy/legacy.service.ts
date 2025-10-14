@@ -2,9 +2,9 @@ import { Injectable, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../users/users.service';
 import { EnvConfig } from '../config/env.validation';
-import { SupabaseUser } from '../auth/jwt.strategy';
+import { SupabaseUser } from '../auth/types';
 
-export interface CodexCompletionRequest {
+export interface LegacyCompletionRequest {
   messages: Array<{
     role: 'user' | 'assistant' | 'system';
     content: string;
@@ -16,15 +16,15 @@ export interface CodexCompletionRequest {
 }
 
 @Injectable()
-export class CodexService {
+export class LegacyService {
   constructor(
     private configService: ConfigService,
     private usersService: UsersService,
   ) {}
 
-  async createCodexCompletion(
+  async createLegacyCompletion(
     user: SupabaseUser,
-    request: CodexCompletionRequest,
+    request: LegacyCompletionRequest,
   ): Promise<any> {
     const env = this.configService.get<EnvConfig>('app')!;
 
@@ -83,7 +83,7 @@ export class CodexService {
     }
   }
 
-  async getCodexModels(): Promise<any[]> {
+  async getLegacyModels(): Promise<any[]> {
     try {
       const response = await fetch('https://openrouter.ai/api/v1/models', {
         headers: {

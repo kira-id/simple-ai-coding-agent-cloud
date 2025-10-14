@@ -3,7 +3,7 @@ import type { Response } from 'express';
 import { ChatService } from './chat.service';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../users/user.decorator';
-import type { SupabaseUser } from '../auth/jwt.strategy';
+import type { SupabaseUser } from '../auth/types';
 import type { ChatCompletionRequest, ChatCompletionResponse } from './chat.service';
 
 @Controller('chat')

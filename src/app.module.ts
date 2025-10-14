@@ -7,7 +7,7 @@ import { AppController } from './app.controller';
 import { AppService } from './app.service';
 import { AuthModule } from './auth/auth.module';
 import { CreditsModule } from './credits/credits.module';
-import { CodexModule } from './codex/codex.module';
+import { LegacyModule } from './legacy/legacy.module';
 import { UsersModule } from './users/users.module';
 import configuration from './config/configuration';
 
@@ -33,7 +33,7 @@ import configuration from './config/configuration';
     }),
     AuthModule,
     CreditsModule,
-    CodexModule,
+    LegacyModule,
     UsersModule,
   ],
   controllers: [AppController],

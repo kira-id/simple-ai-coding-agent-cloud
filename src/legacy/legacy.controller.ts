@@ -1,26 +1,26 @@
 import { Controller, Post, Body, Get, UseGuards } from '@nestjs/common';
-import { CodexService } from './codex.service';
+import { LegacyService } from './legacy.service';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../users/user.decorator';
-import type { SupabaseUser } from '../auth/jwt.strategy';
-import type { CodexCompletionRequest } from './codex.service';
+import type { SupabaseUser } from '../auth/types';
+import type { LegacyCompletionRequest } from './legacy.service';
 
-@Controller('codex')
+@Controller()
 @UseGuards(JwtAuthGuard)
-export class CodexController {
-  constructor(private readonly codexService: CodexService) {}
+export class LegacyController {
+  constructor(private readonly legacyService: LegacyService) {}
 
   @Post('completions')
   async createCompletion(
     @CurrentUser() user: SupabaseUser,
-    @Body() request: CodexCompletionRequest,
+    @Body() request: LegacyCompletionRequest,
   ): Promise<any> {
-    return this.codexService.createCodexCompletion(user, request);
+    return this.legacyService.createLegacyCompletion(user, request);
   }
 
   @Get('models')
   async getModels(): Promise<any[]> {
-    return this.codexService.getCodexModels();
+    return this.legacyService.getLegacyModels();
   }
 
   @Post('usage')
@@ -28,6 +28,6 @@ export class CodexController {
     @CurrentUser() user: SupabaseUser,
     @Body() body: { hoursUsed: number },
   ): Promise<any> {
-    return this.codexService.reportHourlyUsage(user.id, body.hoursUsed);
+    return this.legacyService.reportHourlyUsage(user.id, body.hoursUsed);
   }
 }

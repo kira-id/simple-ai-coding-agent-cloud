@@ -1,11 +1,11 @@
 import { Module } from '@nestjs/common';
-import { PassportModule } from '@nestjs/passport';
-import { JwtStrategy } from './jwt.strategy';
+import { ConfigModule } from '@nestjs/config';
+import { SupabaseAuthGuard } from './supabase-auth.guard';
 import { JwtAuthGuard } from './auth.guard';
 
 @Module({
-  imports: [PassportModule],
-  providers: [JwtStrategy, JwtAuthGuard],
-  exports: [JwtStrategy, JwtAuthGuard],
+  imports: [ConfigModule],
+  providers: [SupabaseAuthGuard, JwtAuthGuard],
+  exports: [JwtAuthGuard],
 })
 export class AuthModule {}

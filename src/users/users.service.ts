@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { SupabaseClient, createClient } from '@supabase/supabase-js';
 import { EnvConfig } from '../config/env.validation';
-import { SupabaseUser } from '../auth/jwt.strategy';
+import { SupabaseUser } from '../auth/types';
 
 export interface UserProfile {
   id: string;
@@ -22,7 +22,7 @@ export class UsersService {
 
   constructor(private configService: ConfigService) {
     const env = this.configService.get<EnvConfig>('app')!;
-    this.supabase = createClient(env.SUPABASE_URL, env.SUPABASE_SERVICE_ROLE_KEY);
+    this.supabase = createClient(env.SUPABASE_URL, env.SUPABASE_ANON_KEY);
   }
 
   async getOrCreateUserProfile(user: SupabaseUser): Promise<UserProfile> {
