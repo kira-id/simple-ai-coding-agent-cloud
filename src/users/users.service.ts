@@ -27,15 +27,11 @@ export class UsersService {
 
   async getOrCreateUserProfile(user: SupabaseUser): Promise<UserProfile> {
     // Check if user profile exists in profiles table
-    const { data: existingProfile, error: fetchError } = await this.supabase
+    const { data: existingProfile } = await this.supabase
       .from('profiles')
       .select('*')
       .eq('id', user.id)
       .single();
-
-    if (fetchError && fetchError.code !== 'PGRST116') {
-      throw new Error(`Failed to fetch user profile: ${fetchError.message}`);
-    }
 
     if (existingProfile) {
       // Update last active timestamp
@@ -55,7 +51,7 @@ export class UsersService {
     const env = this.configService.get<EnvConfig>('app')!;
     const initialCredits = env.INITIAL_CREDITS;
 
-    const { data: newProfile, error: insertError } = await this.supabase
+    const { data: newProfile } = await this.supabase
       .from('profiles')
       .insert({
         id: user.id,
@@ -63,10 +59,6 @@ export class UsersService {
       })
       .select()
       .single();
-
-    if (insertError) {
-      throw new Error(`Failed to create user profile: ${insertError.message}`);
-    }
 
     return {
       ...newProfile,
@@ -76,55 +68,39 @@ export class UsersService {
   }
 
   async deductCredits(userId: string, amount: number): Promise<number> {
-    const { data, error } = await this.supabase.rpc('deduct_user_credits', {
+    const { data } = await this.supabase.rpc('deduct_user_credits', {
       user_id: userId,
       amount: amount,
     });
-
-    if (error) {
-      throw new Error(`Failed to deduct credits: ${error.message}`);
-    }
 
     return data; // Returns remaining credits
   }
 
   async addCredits(userId: string, amount: number): Promise<number> {
-    const { data, error } = await this.supabase.rpc('add_user_credits', {
+    const { data } = await this.supabase.rpc('add_user_credits', {
       user_id: userId,
       amount: amount,
     });
-
-    if (error) {
-      throw new Error(`Failed to add credits: ${error.message}`);
-    }
 
     return data; // Returns new credit balance
   }
 
   async getUserCredits(userId: string): Promise<number> {
-    const { data, error } = await this.supabase
+    const { data } = await this.supabase
       .from('profiles')
       .select('credits')
       .eq('id', userId)
       .single();
 
-    if (error) {
-      throw new Error(`Failed to get user credits: ${error.message}`);
-    }
-
-    return data.credits || 0;
+    return data?.credits || 0;
   }
 
   async getUserProfile(userId: string): Promise<UserProfile> {
-    const { data, error } = await this.supabase
+    const { data } = await this.supabase
       .from('profiles')
       .select('*')
       .eq('id', userId)
       .single();
-
-    if (error) {
-      throw new Error(`Failed to get user profile: ${error.message}`);
-    }
 
     return {
       ...data,

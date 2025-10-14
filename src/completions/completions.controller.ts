@@ -23,11 +23,4 @@ export class CompletionsController {
     return this.completionsService.getModels(search);
   }
 
-  @Post('usage')
-  async reportUsage(
-    @CurrentUser() user: SupabaseUser,
-    @Body() body: { hoursUsed: number },
-  ): Promise<any> {
-    return this.completionsService.reportHourlyUsage(user.id, body.hoursUsed);
-  }
 }

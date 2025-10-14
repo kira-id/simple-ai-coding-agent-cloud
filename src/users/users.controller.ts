@@ -16,7 +16,9 @@ export class UsersController {
   }
 
   @Get('credits')
-  async getCredits(@CurrentUser() user: SupabaseUser): Promise<{ credits: number }> {
+  async getCredits(
+    @CurrentUser() user: SupabaseUser,
+  ): Promise<{ credits: number }> {
     const credits = await this.usersService.getUserCredits(user.id);
     return { credits };
   }

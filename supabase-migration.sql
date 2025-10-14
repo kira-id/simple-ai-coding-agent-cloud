@@ -34,10 +34,18 @@ CREATE TABLE IF NOT EXISTS public.credit_transactions (
 );
 
 -- Enable RLS
+ALTER TABLE public.profiles ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.usage_logs ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.credit_transactions ENABLE ROW LEVEL SECURITY;
 
--- RLS Policies
+-- RLS Policies for profiles
+CREATE POLICY "Users can view their own profile" ON public.profiles
+  FOR SELECT USING (auth.uid() = id);
+
+CREATE POLICY "Users can update their own profile" ON public.profiles
+  FOR UPDATE USING (auth.uid() = id);
+
+-- RLS Policies for usage logs and credit transactions
 CREATE POLICY "Users can view their own usage logs" ON public.usage_logs
   FOR SELECT USING (auth.uid() = user_id);
 
@@ -90,7 +98,39 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;
 
+-- Function to get or create user profile automatically
+CREATE OR REPLACE FUNCTION public.get_or_create_user_profile(user_id UUID, user_email TEXT DEFAULT NULL)
+RETURNS public.profiles AS $$
+DECLARE
+  profile public.profiles;
+  email_to_use TEXT;
+BEGIN
+  -- Get email from auth.users if not provided
+  IF user_email IS NULL THEN
+    SELECT email INTO email_to_use FROM auth.users WHERE id = user_id;
+  ELSE
+    email_to_use := user_email;
+  END IF;
+
+  -- Try to get existing profile
+  SELECT * INTO profile FROM public.profiles WHERE id = user_id;
+
+  -- Create profile if it doesn't exist
+  IF profile.id IS NULL THEN
+    INSERT INTO public.profiles (id, credits)
+    VALUES (user_id, 100) -- Default 100 credits (configurable via env)
+    RETURNING * INTO profile;
+  ELSE
+    -- Update last active
+    UPDATE public.profiles SET updated_at = NOW() WHERE id = user_id;
+  END IF;
+
+  RETURN profile;
+END;
+$$ LANGUAGE plpgsql SECURITY DEFINER;
+
 -- Indexes for performance
+CREATE INDEX IF NOT EXISTS idx_profiles_user_id ON public.profiles(id);
 CREATE INDEX IF NOT EXISTS idx_usage_logs_user_id ON public.usage_logs(user_id);
 CREATE INDEX IF NOT EXISTS idx_usage_logs_created_at ON public.usage_logs(created_at);
 CREATE INDEX IF NOT EXISTS idx_credit_transactions_user_id ON public.credit_transactions(user_id);
@@ -106,8 +146,10 @@ CREATE OR REPLACE FUNCTION public.log_usage(
   thread_id TEXT DEFAULT NULL
 )
 RETURNS VOID AS $$
+DECLARE
+  total_tokens INTEGER := prompt_tokens + completion_tokens;
 BEGIN
-  INSERT INTO public.usage_logs (user_id, model, prompt_tokens, completion_tokens, total_tokens, cost_cents, thread_id)
-  VALUES (user_id, model_name, prompt_tokens, completion_tokens, prompt_tokens + completion_tokens, cost_cents, thread_id);
+  INSERT INTO public.usage_logs (user_id, model, prompt_tokens, completion_tokens, total_tokens, cost_cents, credits_deducted, thread_id)
+  VALUES (user_id, model_name, prompt_tokens, completion_tokens, total_tokens, cost_cents, 0, thread_id);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;

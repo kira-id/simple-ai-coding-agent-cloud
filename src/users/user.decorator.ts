@@ -4,6 +4,6 @@ import { SupabaseUser } from '../auth/types';
 export const CurrentUser = createParamDecorator(
   (data: unknown, ctx: ExecutionContext): SupabaseUser => {
     const request = ctx.switchToHttp().getRequest();
-    return request.user;
+    return request.user as SupabaseUser;
   },
 );

@@ -1,5 +1,11 @@
-import { Injectable, CanActivate, ExecutionContext, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  CanActivate,
+  ExecutionContext,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { Request } from 'express';
 import { SupabaseClient, createClient } from '@supabase/supabase-js';
 import { EnvConfig } from '../config/env.validation';
 import { SupabaseUser } from './types';
@@ -23,9 +29,11 @@ export class SupabaseAuthGuard implements CanActivate {
 
     try {
       // Verify the JWT token with Supabase
-      const { data: { user }, error } = await this.supabase.auth.getUser(token);
+      const {
+        data: { user },
+      } = await this.supabase.auth.getUser(token);
 
-      if (error || !user) {
+      if (!user) {
         throw new UnauthorizedException('Invalid token');
       }
 
@@ -39,13 +47,14 @@ export class SupabaseAuthGuard implements CanActivate {
       } as SupabaseUser;
 
       return true;
-    } catch (error) {
+    } catch {
       throw new UnauthorizedException('Token validation failed');
     }
   }
 
-  private extractTokenFromHeader(request: any): string | undefined {
-    const [type, token] = request.headers.authorization?.split(' ') ?? [];
+  private extractTokenFromHeader(request: Request): string | undefined {
+    const [type, token] =
+      (request.headers as any).authorization?.split(' ') ?? [];
     return type === 'Bearer' ? token : undefined;
   }
 }

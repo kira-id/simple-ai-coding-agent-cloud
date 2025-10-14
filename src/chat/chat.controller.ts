@@ -4,7 +4,10 @@ import { ChatService } from './chat.service';
 import { JwtAuthGuard } from '../auth/auth.guard';
 import { CurrentUser } from '../users/user.decorator';
 import type { SupabaseUser } from '../auth/types';
-import type { ChatCompletionRequest, ChatCompletionResponse } from './chat.service';
+import type {
+  ChatCompletionRequest,
+  ChatCompletionResponse,
+} from './chat.service';
 
 @Controller('chat')
 @UseGuards(JwtAuthGuard)
@@ -24,10 +27,12 @@ export class ChatController {
         response.setHeader('Cache-Control', 'no-cache');
         response.setHeader('Connection', 'keep-alive');
 
-        const stream = await this.chatService.createChatCompletion(user, request) as ReadableStream;
+        const stream = (await this.chatService.createChatCompletion(
+          user,
+          request,
+        )) as ReadableStream;
 
         const reader = stream.getReader();
-        const encoder = new TextEncoder();
 
         const pump = async () => {
           try {
@@ -45,10 +50,13 @@ export class ChatController {
           }
         };
 
-        pump();
+        void pump();
       } else {
         // Handle non-streaming response
-        const result = await this.chatService.createChatCompletion(user, request) as ChatCompletionResponse;
+        const result = (await this.chatService.createChatCompletion(
+          user,
+          request,
+        )) as ChatCompletionResponse;
         response.json(result);
       }
     } catch (error) {

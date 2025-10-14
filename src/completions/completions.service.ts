@@ -1,6 +1,7 @@
 import { Injectable, BadRequestException } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { UsersService } from '../users/users.service';
+import { InsufficientCreditsException } from '../common/exceptions/insufficient-credits.exception';
 import { EnvConfig } from '../config/env.validation';
 import { SupabaseUser } from '../auth/types';
 
@@ -31,11 +32,11 @@ export class CompletionsService {
     // Check user credits
     const userCredits = await this.usersService.getUserCredits(user.id);
     if (userCredits <= 0) {
-      throw new BadRequestException('Insufficient credits');
+      throw new InsufficientCreditsException(1, userCredits);
     }
 
     // Use single OpenRouter key (server-side proxy)
-    const openRouterRequest: any = {
+    const openRouterRequest = {
       model: request.model || 'openai/gpt-4o',
       messages: request.messages,
       temperature: request.temperature || 0.7,
@@ -45,33 +46,38 @@ export class CompletionsService {
     };
 
     try {
-      const response = await fetch('https://openrouter.ai/api/v1/chat/completions', {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${env.OPENROUTER_API_KEY}`,
-          'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://kira.id',
-          'X-Title': 'Kira Cloud Codex',
+      const response = await fetch(
+        'https://openrouter.ai/api/v1/chat/completions',
+        {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
+            'Content-Type': 'application/json',
+            'HTTP-Referer': 'https://kira.id',
+            'X-Title': 'Kira Cloud Codex',
+          },
+          body: JSON.stringify(openRouterRequest),
         },
-        body: JSON.stringify(openRouterRequest),
-      });
+      );
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new BadRequestException(`OpenRouter API error: ${response.status} - ${errorText}`);
+        throw new BadRequestException(
+          `OpenRouter API error: ${response.status} - ${errorText}`,
+        );
       }
 
       const data = await response.json();
 
       // Calculate credits to deduct based on usage (only tokens, no platform deduction)
       if (data.usage) {
-        const tokenCredits = Math.ceil((data.usage.total_tokens || 0) / 1000);
+        const tokenCredits = Math.ceil((data.usage.total_tokens || 0) / parseInt(process.env.TOKENS_PER_CREDIT || '1000', 10));
 
         if (tokenCredits > 0) {
           try {
             await this.usersService.deductCredits(user.id, tokenCredits);
-          } catch (error) {
-            console.error('Failed to deduct credits:', error);
+          } catch {
+            console.error('Failed to deduct credits');
           }
         }
       }
@@ -101,19 +107,20 @@ export class CompletionsService {
       // Filter models if search parameter is provided
       if (search) {
         const searchLower = search.toLowerCase();
-        models = models.filter((model: any) =>
-          model.id.toLowerCase().includes(searchLower) ||
-          model.name.toLowerCase().includes(searchLower)
+        models = models.filter(
+          (model) =>
+            model.id.toLowerCase().includes(searchLower) ||
+            model.name.toLowerCase().includes(searchLower),
         );
       }
 
       // Limit to top 20 models for performance, sorted by popularity/relevance
-      return models.slice(0, 20).map((model: any) => ({
+      return models.slice(0, 20).map((model) => ({
         id: model.id,
         name: model.name,
         description: model.description,
         context_length: model.context_length,
-        pricing: model.pricing
+        pricing: model.pricing,
       }));
     } catch (error) {
       console.error('Failed to fetch models:', error);
@@ -126,9 +133,10 @@ export class CompletionsService {
 
       if (search) {
         const searchLower = search.toLowerCase();
-        return defaultModels.filter(model =>
-          model.id.toLowerCase().includes(searchLower) ||
-          model.name.toLowerCase().includes(searchLower)
+        return defaultModels.filter(
+          (model) =>
+            model.id.toLowerCase().includes(searchLower) ||
+            model.name.toLowerCase().includes(searchLower),
         );
       }
 
@@ -136,25 +144,4 @@ export class CompletionsService {
     }
   }
 
-  async reportHourlyUsage(
-    userId: string,
-    hoursUsed: number,
-  ): Promise<{ success: boolean; creditsDeducted: number }> {
-    const env = this.configService.get<EnvConfig>('app')!;
-
-    // Calculate credits to deduct based on hours used
-    const creditsToDeduct = Math.ceil(hoursUsed * env.PLATFORM_HOURLY_RATE);
-
-    if (creditsToDeduct <= 0) {
-      return { success: true, creditsDeducted: 0 };
-    }
-
-    try {
-      await this.usersService.deductCredits(userId, creditsToDeduct);
-      return { success: true, creditsDeducted: creditsToDeduct };
-    } catch (error) {
-      console.error('Failed to deduct hourly usage credits:', error);
-      return { success: false, creditsDeducted: 0 };
-    }
-  }
 }
