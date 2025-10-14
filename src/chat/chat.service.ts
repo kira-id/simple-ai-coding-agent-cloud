@@ -199,7 +199,7 @@ export class ChatService {
         headers: {
           'Authorization': `Bearer ${env.OPENROUTER_API_KEY}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://kira-cloud.example.com', // Replace with your domain
+          'HTTP-Referer': 'https://kira.id', // Replace with your domain
           'X-Title': 'Kira Cloud API',
         },
         body: JSON.stringify(apiRequest),

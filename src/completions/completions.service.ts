@@ -4,7 +4,7 @@ import { UsersService } from '../users/users.service';
 import { EnvConfig } from '../config/env.validation';
 import { SupabaseUser } from '../auth/types';
 
-export interface LegacyCompletionRequest {
+export interface CompletionRequest {
   messages: Array<{
     role: 'user' | 'assistant' | 'system';
     content: string;
@@ -16,15 +16,15 @@ export interface LegacyCompletionRequest {
 }
 
 @Injectable()
-export class LegacyService {
+export class CompletionsService {
   constructor(
     private configService: ConfigService,
     private usersService: UsersService,
   ) {}
 
-  async createLegacyCompletion(
+  async createCompletion(
     user: SupabaseUser,
-    request: LegacyCompletionRequest,
+    request: CompletionRequest,
   ): Promise<any> {
     const env = this.configService.get<EnvConfig>('app')!;
 
@@ -50,7 +50,7 @@ export class LegacyService {
         headers: {
           'Authorization': `Bearer ${env.OPENROUTER_API_KEY}`,
           'Content-Type': 'application/json',
-          'HTTP-Referer': 'https://kira-cloud.example.com',
+          'HTTP-Referer': 'https://kira.id',
           'X-Title': 'Kira Cloud Codex',
         },
         body: JSON.stringify(openRouterRequest),
@@ -78,12 +78,12 @@ export class LegacyService {
 
       return data;
     } catch (error) {
-      console.error('Codex completion error:', error);
+      console.error('Completion error:', error);
       throw error;
     }
   }
 
-  async getLegacyModels(): Promise<any[]> {
+  async getModels(search?: string): Promise<any[]> {
     try {
       const response = await fetch('https://openrouter.ai/api/v1/models', {
         headers: {
@@ -96,15 +96,43 @@ export class LegacyService {
       }
 
       const data = await response.json();
-      return data.data || [];
+      let models = data.data || [];
+
+      // Filter models if search parameter is provided
+      if (search) {
+        const searchLower = search.toLowerCase();
+        models = models.filter((model: any) =>
+          model.id.toLowerCase().includes(searchLower) ||
+          model.name.toLowerCase().includes(searchLower)
+        );
+      }
+
+      // Limit to top 20 models for performance, sorted by popularity/relevance
+      return models.slice(0, 20).map((model: any) => ({
+        id: model.id,
+        name: model.name,
+        description: model.description,
+        context_length: model.context_length,
+        pricing: model.pricing
+      }));
     } catch (error) {
       console.error('Failed to fetch models:', error);
       // Return default models if API fails
-      return [
+      const defaultModels = [
         { id: 'openai/gpt-4o', name: 'GPT-4o' },
         { id: 'anthropic/claude-3-haiku', name: 'Claude 3 Haiku' },
         { id: 'meta-llama/llama-3.1-8b-instruct', name: 'Llama 3.1 8B' },
       ];
+
+      if (search) {
+        const searchLower = search.toLowerCase();
+        return defaultModels.filter(model =>
+          model.id.toLowerCase().includes(searchLower) ||
+          model.name.toLowerCase().includes(searchLower)
+        );
+      }
+
+      return defaultModels;
     }
   }
 

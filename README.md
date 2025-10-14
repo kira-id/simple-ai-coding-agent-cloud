@@ -84,69 +84,11 @@ POST /chat/completions
 ```
 Create chat completions with full OpenAI API compatibility, including function calling, streaming, and all advanced parameters.
 
-**Request Body:**
-```json
-{
-  "model": "openai/gpt-4o",
-  "messages": [
-    {"role": "user", "content": "Hello!"}
-  ],
-  "stream": false,
-  "temperature": 0.7,
-  "max_tokens": 1000,
-  "tools": [
-    {
-      "type": "function",
-      "function": {
-        "name": "get_weather",
-        "description": "Get current weather",
-        "parameters": {
-          "type": "object",
-          "properties": {
-            "location": {"type": "string"}
-          },
-          "required": ["location"]
-        }
-      }
-    }
-  ],
-  "tool_choice": "auto"
-}
-```
-
-**Response:**
-```json
-{
-  "id": "chatcmpl-123",
-  "object": "chat.completion",
-  "created": 1677652288,
-  "model": "openai/gpt-4o",
-  "choices": [
-    {
-      "index": 0,
-      "message": {
-        "role": "assistant",
-        "content": "Hello! How can I help you?",
-        "tool_calls": [...]
-      },
-      "finish_reason": "stop"
-    }
-  ],
-  "usage": {
-    "prompt_tokens": 10,
-    "completion_tokens": 20,
-    "total_tokens": 30,
-    "prompt_tokens_details": {...},
-    "completion_tokens_details": {...}
-  }
-}
-```
-
-### Legacy Completions (Legacy)
+### Completions
 ```
 POST /completions
 ```
-Legacy completions endpoint. Credits are deducted automatically for tokens used.
+Create completions with OpenRouter backend. Credits are deducted automatically for tokens used.
 
 **Request Body:**
 ```json
@@ -176,9 +118,30 @@ External systems can report platform usage time for credit deduction.
 
 ### Available Models
 ```
-GET /models
+GET /models?search=<optional-search-term>
 ```
-Get list of available AI models from OpenRouter.
+Get list of available AI models from OpenRouter. Returns top 20 models by default, filtered by search term if provided.
+
+**Query Parameters:**
+- `search` (optional): Filter models by name or ID
+
+**Response:**
+```json
+[
+  {
+    "id": "openai/gpt-4o",
+    "name": "GPT-4o",
+    "description": "OpenAI's most advanced model",
+    "context_length": 128000,
+    "pricing": {
+      "prompt": "0.000015",
+      "completion": "0.00006"
+    }
+  },
+  // ... up to 20 models
+]
+```
+
 
 ### User Management
 ```
@@ -215,7 +178,7 @@ GET /credits/stats/:days      # Get usage statistics
 ├── auth/           # JWT authentication with Supabase
 ├── users/          # User profile and credits management
 ├── chat/           # OpenAI-compatible Chat Completions API with full parameter support
-├── legacy/         # Legacy completions + external usage reporting
+├── completions/    # Completions API with OpenRouter backend
 ├── credits/        # Credits purchase and analytics
 └── config/         # Environment configuration
 ```

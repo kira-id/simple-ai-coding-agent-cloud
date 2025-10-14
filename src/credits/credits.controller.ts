@@ -28,7 +28,7 @@ export class CreditsController {
     return this.creditsService.getCreditHistory(user.id);
   }
 
-  @Get('stats/:days?')
+  @Get('stats{/days}')
   async getUsageStats(
     @CurrentUser() user: SupabaseUser,
     @Param('days') days?: string
