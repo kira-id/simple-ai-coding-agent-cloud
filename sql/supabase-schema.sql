@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS usage_logs (
   total_tokens INTEGER NOT NULL DEFAULT 0,
   cost_cents INTEGER, -- Cost in cents (optional, for tracking)
   credits_deducted INTEGER NOT NULL DEFAULT 0,
+  project_id TEXT,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
 );
 
@@ -157,13 +158,14 @@ CREATE OR REPLACE FUNCTION log_usage(
   model_name TEXT,
   prompt_tokens INTEGER,
   completion_tokens INTEGER,
-  cost_cents INTEGER DEFAULT NULL
+  cost_cents INTEGER DEFAULT NULL,
+  project_id TEXT DEFAULT NULL
 )
 RETURNS VOID AS $$
 DECLARE
   total_tokens INTEGER := prompt_tokens + completion_tokens;
 BEGIN
-  INSERT INTO usage_logs (user_id, model, prompt_tokens, completion_tokens, total_tokens, cost_cents)
-  VALUES (user_id, model_name, prompt_tokens, completion_tokens, total_tokens, cost_cents);
+  INSERT INTO usage_logs (user_id, model, prompt_tokens, completion_tokens, total_tokens, cost_cents, project_id)
+  VALUES (user_id, model_name, prompt_tokens, completion_tokens, total_tokens, cost_cents, project_id);
 END;
 $$ LANGUAGE plpgsql SECURITY DEFINER;

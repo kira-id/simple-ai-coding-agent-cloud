@@ -13,7 +13,7 @@ export interface CompletionRequest {
   model?: string;
   temperature?: number;
   max_tokens?: number;
-  thread_id?: string;
+  project_id?: string;
 }
 
 @Injectable()

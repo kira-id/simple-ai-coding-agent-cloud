@@ -10,9 +10,7 @@ export interface UserProfile {
   full_name?: string;
   avatar_url?: string;
   website?: string;
-  phone?: string;
   credits: number;
-  openrouter_key?: string;
   updated_at: string;
 }
 
@@ -43,7 +41,6 @@ export class UsersService {
       return {
         ...existingProfile,
         credits: existingProfile.credits || 0,
-        openrouter_key: existingProfile.openrouter_key || undefined,
       };
     }
 
@@ -63,7 +60,6 @@ export class UsersService {
     return {
       ...newProfile,
       credits: newProfile.credits || initialCredits,
-      openrouter_key: newProfile.openrouter_key || undefined,
     };
   }
 
@@ -111,7 +107,6 @@ export class UsersService {
     return {
       ...data,
       credits: data.credits || 0,
-      openrouter_key: data.openrouter_key || undefined,
     };
   }
 
