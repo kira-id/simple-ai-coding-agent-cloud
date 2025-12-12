@@ -1,27 +1,27 @@
-# Simple AI Coding Agent Cloud
+# Production-Ready AI Chat API with Supabase Authentication
 
-A production-ready NestJS-based API server providing OpenAI-compatible Chat Completions API with Supabase authentication, OpenRouter backend, comprehensive error handling, and credits management system.
+A complete NestJS API server providing OpenAI-compatible chat completions with Supabase authentication, OpenRouter backend, and built-in credits management system.
 
 ## Why This Repository
 
-This repository provides a complete, production-ready solution for integrating AI-powered chat completions into your applications. It's designed for developers who need a secure, scalable, and easy-to-integrate API that works with existing Supabase authentication systems.
+This repository offers a production-ready solution for developers who need to integrate AI chat capabilities into their applications. It provides a secure, scalable API that works seamlessly with existing Supabase authentication systems, eliminating the need to build complex backend infrastructure from scratch.
 
 ## Background
 
-Many developers need AI capabilities but face challenges with:
-- Complex authentication setups
-- Managing API keys and usage limits
-- Tracking costs and usage per user
-- Ensuring security and rate limiting
+Developers building AI-powered applications often face these challenges:
+- Complex authentication and user management
+- API key management and usage tracking
+- Cost monitoring and rate limiting
+- Secure credit-based access control
 
-This repository solves these problems by providing a complete backend solution that integrates with your existing Supabase setup.
+This repository solves these problems by providing a complete backend solution that integrates with your existing Supabase setup, offering OpenRouter as the AI backend with comprehensive credits management.
 
 ## Use Cases
 
-1. **AI-Powered Applications**: Add chat completions to your web or mobile apps
-2. **Internal Tools**: Provide AI capabilities to your team with controlled access
-3. **SaaS Products**: Offer AI features to your customers with usage-based pricing
-4. **Prototyping**: Quickly test AI integrations without managing complex infrastructure
+1. **AI-Powered Applications**: Add chat completions to web or mobile apps
+2. **Internal Tools**: Provide controlled AI access to your team
+3. **SaaS Products**: Offer AI features with usage-based pricing
+4. **Prototyping**: Quickly test AI integrations without complex infrastructure
 
 ## Quick Start
 
@@ -36,7 +36,7 @@ cp .env.example .env
 # Edit .env with your Supabase and OpenRouter credentials
 
 # Run database migration
-# Run supabase-migration.sql in your Supabase SQL editor
+# Execute sql/supabase-migration.sql in your Supabase SQL editor
 
 # Start development server
 pnpm run start:dev
@@ -77,7 +77,7 @@ INITIAL_CREDITS=10000
 ```
 
 3. Database setup:
-Run `supabase-migration.sql` in your Supabase SQL editor
+Run `sql/supabase-migration.sql` in your Supabase SQL editor
 
 ### Running the Application
 
